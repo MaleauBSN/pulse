@@ -623,9 +623,10 @@ def etape(m, nom, session="s1", env=None, **k):
 @essai
 def claude_code():
     with monde() as m:
-        etape(m, "UserPromptSubmit")
+        etape(m, "UserPromptSubmit", env={**m.env, "__CFBundleIdentifier": "com.apple.Terminal", "CLAUDE_CODE_HOST_SESSION_ID": "local_1"})
         time.sleep(.1)
         v = m.vue()
+        egal((v["actives"][0]["app"], v["actives"][0]["conversation"]), ("com.apple.Terminal", "local_1"))
         egal((v["actives"][0]["titre"], v["actives"][0]["claude"], "enCours" in v), ("Claude · pulse", True, False))
         etape(m, "Notification", notification_type="idle_prompt")
         etape(m, "Notification", notification_type="permission_prompt")

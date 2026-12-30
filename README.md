@@ -40,7 +40,9 @@ Dans l'onglet Pulse :
 
 ## Claude Code
 
-L'encoche fermée montre quand Claude **attend** une réponse, et quand il a **fini** après plus de 10 secondes. Les deux restent affichés jusqu'à l'ouverture de l'encoche ou la suite de la conversation. L'onglet montre aussi quand il travaille. Seul le nom de la conversation est envoyé, ou celui du dossier si elle n'en a pas encore.
+L'encoche fermée montre quand Claude **attend** une réponse, et quand il a **fini** après plus de 10 secondes. Les deux restent affichés jusqu'à l'ouverture de l'encoche ou la suite de la conversation. L'onglet montre aussi quand il travaille. Un clic ouvre la conversation dans l'app Claude, ou l'app de terminal où elle se trouve. Sont envoyés : le nom de la conversation, ou celui du dossier si elle n'en a pas encore, son numéro et l'app où elle est.
+
+Le lien vers une conversation (`claude://claude.ai/epitaxy/…`) n'est pas documenté par Anthropic : s'il change, l'app s'ouvrira sans aller à la bonne conversation.
 
 Dans `~/.claude/settings.json`, la même entrée pour chacun de ces événements : `UserPromptSubmit`, `PermissionRequest`, `Notification`, `PostToolBatch`, `ElicitationResult`, `Stop`, `StopFailure`, `Interrupt`, `SessionEnd`.
 

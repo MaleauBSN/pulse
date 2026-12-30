@@ -24,6 +24,8 @@ public struct Registre: Sendable {
         /// Ceux qui attendent une réponse dans cette conversation : Claude ("") ou un de ses agents.
         var enAttente: Set<String> = []
         var attentes = 0
+        var app: String?
+        var conversation: String?
         var arretable = false
         var relancable = false
 
@@ -84,7 +86,7 @@ public struct Registre: Sendable {
     public func active(session: String) -> Int? { actives.last { $0.source == .claude(session: session) }?.id }
 
     /// Ce que Claude Code vient de dire. Faux si rien ne change.
-    public mutating func claude(_ moment: Moment, session: String, titre: String, agent: String = "", a instant: Instant) -> Bool {
+    public mutating func claude(_ moment: Moment, session: String, titre: String, agent: String = "", app: String? = nil, conversation: String? = nil, a instant: Instant) -> Bool {
         let source = Source.claude(session: session)
         var id = active(session: session)
         // Claude donne un nom à la conversation après le premier message.
@@ -101,8 +103,9 @@ public struct Registre: Sendable {
                 finies.removeAll { $0.source == source }
                 id = commencer(titre, source: source, a: instant)
             }
-            guard moment == .attend else { return reprendre(id!, agent: agent) || nouveau }
             let place = actives.firstIndex { $0.id == id }!
+            (actives[place].app, actives[place].conversation) = (app, conversation)
+            guard moment == .attend else { return reprendre(id!, agent: agent) || nouveau }
             guard actives[place].enAttente.insert(agent).inserted else { return nouveau }
             actives[place].etat = .attend
             actives[place].attentes += 1
@@ -131,7 +134,7 @@ public struct Registre: Sendable {
             var claude: Bool?
             if case .claude = a.source { claude = true }
             return Vue.Activite(id: a.id, titre: a.titre, etat: a.etat, secondes: a.debut.duration(to: a.fin ?? instant) / .seconds(1),
-                                finieDepuis: a.fin.map { $0.duration(to: instant) / .seconds(1) }, claude: claude,
+                                finieDepuis: a.fin.map { $0.duration(to: instant) / .seconds(1) }, claude: claude, app: a.app, conversation: a.conversation,
                                 attentes: a.attentes > 0 ? a.attentes : nil, arretable: a.arretable ? true : nil, relancable: a.relancable ? true : nil)
         }
         // Une question posée passe avant un chrono.

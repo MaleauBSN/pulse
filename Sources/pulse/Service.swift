@@ -109,7 +109,8 @@ final class Service: @unchecked Sendable {
             return false
         case (.inconnu, .claude):
             guard Protocole.memeCle(demande.cle ?? "", cle), let moment = demande.moment, let session = demande.session else { return false }
-            if registre.claude(moment, session: session, titre: demande.titre ?? "Claude", agent: demande.agent ?? "", a: .now) { prevenir() }
+            if registre.claude(moment, session: session, titre: demande.titre ?? "Claude", agent: demande.agent ?? "",
+                               app: demande.app, conversation: demande.conversation, a: .now) { prevenir() }
             garder(session, pid: demande.pid)
             return false  // un message par connexion
         case (.encoche, .arreter):

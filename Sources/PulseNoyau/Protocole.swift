@@ -41,15 +41,19 @@ public struct Demande: Codable, Equatable, Sendable {
     public var moment: Moment?
     public var session: String?
     public var agent: String?
+    /// L'app où se trouve la conversation, et son numéro dans l'app Claude : pour l'ouvrir d'un clic.
+    public var app: String?
+    public var conversation: String?
 
     public static func debut(titre: String, pid: Int32? = nil, cle: String) -> Demande {
         var demande = Demande(type: .debut, cle: cle, titre: titre)
         demande.pid = pid
         return demande
     }
-    public static func claude(_ moment: Moment, session: String, titre: String, agent: String?, pid: Int32, cle: String) -> Demande {
+    public static func claude(_ moment: Moment, session: String, titre: String, agent: String?, pid: Int32, app: String?, conversation: String?, cle: String) -> Demande {
         var demande = Demande(type: .claude, cle: cle, titre: titre)
         (demande.moment, demande.session, demande.agent, demande.pid) = (moment, session, agent, pid)
+        (demande.app, demande.conversation) = (app, conversation)
         return demande
     }
     public static let relancer = Demande(type: .relancer)
@@ -93,6 +97,8 @@ public struct Vue: Codable, Equatable, Sendable {
         public var finieDepuis: Double?
         /// Une conversation de Claude Code, pas une commande.
         public var claude: Bool?
+        public var app: String?
+        public var conversation: String?
         /// Combien de fois Claude a attendu une réponse : une nouvelle question se voit même si l'ancienne a été vue.
         public var attentes: Int?
         public var arretable: Bool?

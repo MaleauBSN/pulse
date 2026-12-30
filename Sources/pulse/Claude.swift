@@ -19,9 +19,11 @@ enum Claude {
         let entree = FileHandle.standardInput.readDataToEndOfFile()
         if let etape = try? JSONDecoder().decode(Etape.self, from: entree), let moment = moment(etape),
            let cle = Reglages.cle(), let liaison = Liaison() {
+            let environnement = ProcessInfo.processInfo.environment
             let dossier = ((etape.cwd ?? "") as NSString).lastPathComponent
             liaison.envoyer(.claude(moment, session: etape.session_id, titre: etape.session_title ?? etape.transcript_path.flatMap(nom) ?? (dossier.isEmpty ? "Claude" : "Claude · \(dossier)"),
-                                    agent: etape.agent_id, pid: programme(), cle: cle))
+                                    agent: etape.agent_id, pid: programme(),
+                                    app: environnement["__CFBundleIdentifier"], conversation: environnement["CLAUDE_CODE_HOST_SESSION_ID"], cle: cle))
         }
         exit(0)
     }
