@@ -98,7 +98,7 @@ struct RegistreTests {
         var r = Registre()
         let rate = r.commencer("Tests", a: t)
         r.noter(.fin(.code(1)), pour: rate, a: t)
-        let id = r.commencer("git status", auto: true, a: t + .seconds(1))
+        let id = r.commencer("git status", source: .commande(auto: true), a: t + .seconds(1))
         #expect(r.vue(a: t + .seconds(2)).actives.map(\.id) == [id])
         #expect(r.vue(a: t + .seconds(2)).enCours == nil)
         #expect(r.vue(a: t + .seconds(2)).finie?.id == rate)  // un échec n'est pas effacé par une petite commande
@@ -112,7 +112,7 @@ struct RegistreTests {
     @Test("Une commande en pause est oubliée")
     func pause() {
         var r = Registre()
-        let id = r.commencer("vite", auto: true, a: t)
+        let id = r.commencer("vite", source: .commande(auto: true), a: t)
         #expect(r.oublier(id) && !r.oublier(id))
         #expect(r.vue(a: t).vide)
     }
@@ -122,6 +122,45 @@ struct RegistreTests {
         var r = Registre()
         for _ in 1...25 { r.noter(.fin(.code(0)), pour: r.commencer("x", a: t), a: t) }
         #expect(r.vue(a: t).finies.map(\.id) == Array((6...25).reversed()))
+    }
+
+    @Test("Claude : une question se voit, une réponse courte non")
+    func claude() {
+        var r = Registre()
+        func dire(_ m: Moment, _ s: Double, agent: String = "") -> Bool { r.claude(m, session: "s", titre: "Claude · pulse", agent: agent, a: t + .seconds(s)) }
+        #expect(dire(.debut, 0))
+        #expect(r.vue(a: t + .seconds(60)).enCours == nil && r.vue(a: t).actives.count == 1)
+        #expect(dire(.attend, 1) && !dire(.attend, 2))  // la même question annoncée deux fois
+        #expect(r.vue(a: t).enCours?.etat == .attend && r.vue(a: t).enCours?.attentes == 1)
+        #expect(!dire(.reprend, 3, agent: "autre"))  // un autre agent ne répond pas à la place
+        #expect(dire(.reprend, 3) && dire(.attend, 4))
+        #expect(r.vue(a: t).enCours?.attentes == 2)
+        #expect(dire(.fini, 9))
+        #expect(r.vue(a: t + .seconds(9)).finie == nil && r.vue(a: t + .seconds(9)).finies.first?.etat == .reussi)
+        #expect(dire(.debut, 20) && dire(.rate, 40))
+        #expect(r.vue(a: t + .seconds(41)).finie?.etat == .rate)
+        #expect(r.vue(a: t + .seconds(41)).finies.count == 1)  // une ligne par conversation
+        #expect(dire(.debut, 50) && dire(.interrompu, 51) && !dire(.interrompu, 52) && !dire(.fermee, 53))
+        #expect(dire(.debut, 60) && dire(.fermee, 61))
+        #expect(r.vue(a: t).actives.isEmpty)
+    }
+
+    @Test("Une question passe avant un chrono plus récent")
+    func questionAvant() {
+        var r = Registre()
+        _ = r.claude(.attend, session: "s", titre: "Claude", a: t)
+        _ = r.commencer("Tests", a: t + .seconds(1))
+        #expect(r.vue(a: t + .seconds(2)).enCours?.etat == .attend)
+    }
+
+    @Test("On ne relance que ce qui est fini")
+    func relancable() {
+        var r = Registre()
+        let id = r.commencer("Tests", arretable: true, a: t)
+        #expect(r.vue(a: t).actives[0].arretable == true && !r.relancable(true, id))
+        r.noter(.fin(.code(0)), pour: id, a: t)
+        #expect(r.relancable(true, id) && r.vue(a: t).finies[0].relancable == true && r.vue(a: t).finies[0].arretable == nil)
+        #expect(r.relancable(false, id) && !r.relancable(false, id))
     }
 
     @Test("Une activité inconnue ne change rien")

@@ -21,7 +21,7 @@ public enum Protocole {
 
 /// Ce qu'on envoie au service.
 public struct Demande: Codable, Equatable, Sendable {
-    public enum Genre: String, Codable, Sendable { case debut, fin, oubli, suivre }
+    public enum Genre: String, Codable, Sendable { case debut, fin, oubli, suivre, claude, arreter, relancer }
 
     public var v = Protocole.version
     public var type: Genre
@@ -29,10 +29,30 @@ public struct Demande: Codable, Equatable, Sendable {
     public var titre: String?
     /// Commande tapée dans le terminal, sans `pulse run` : l'encoche fermée la montre seulement si elle dure.
     public var auto: Bool?
+    /// Le terminal garde la commande en mémoire et peut la relancer. Elle n'est jamais envoyée ici.
+    public var relance: Bool?
+    /// Le programme suivi, ou le terminal qui l'a lancé si `auto`. Sert à l'arrêter.
+    public var pid: Int32?
     public var code: Int32?
     public var signal: Int32?
+    /// Pour `arreter` et `relancer` : l'activité visée.
+    public var id: Int?
+    /// Pour `claude`.
+    public var moment: Moment?
+    public var session: String?
+    public var agent: String?
 
-    public static func debut(titre: String, cle: String) -> Demande { Demande(type: .debut, cle: cle, titre: titre) }
+    public static func debut(titre: String, pid: Int32? = nil, cle: String) -> Demande {
+        var demande = Demande(type: .debut, cle: cle, titre: titre)
+        demande.pid = pid
+        return demande
+    }
+    public static func claude(_ moment: Moment, session: String, titre: String, agent: String?, pid: Int32, cle: String) -> Demande {
+        var demande = Demande(type: .claude, cle: cle, titre: titre)
+        (demande.moment, demande.session, demande.agent, demande.pid) = (moment, session, agent, pid)
+        return demande
+    }
+    public static let relancer = Demande(type: .relancer)
     public static func suivre(cle: String) -> Demande { Demande(type: .suivre, cle: cle) }
     public static func fin(_ fin: Fin) -> Demande {
         switch fin {
@@ -71,6 +91,12 @@ public struct Vue: Codable, Equatable, Sendable {
         public var secondes: Double
         /// Temps passé depuis la fin.
         public var finieDepuis: Double?
+        /// Une conversation de Claude Code, pas une commande.
+        public var claude: Bool?
+        /// Combien de fois Claude a attendu une réponse : une nouvelle question se voit même si l'ancienne a été vue.
+        public var attentes: Int?
+        public var arretable: Bool?
+        public var relancable: Bool?
     }
 
     public var v = Protocole.version

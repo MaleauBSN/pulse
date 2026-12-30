@@ -13,9 +13,16 @@ public enum Evenement: Equatable, Sendable {
     case coupure
 }
 
+/// Une étape d'une conversation de Claude Code.
+public enum Moment: String, Codable, Equatable, Sendable {
+    case debut, attend, reprend, fini, rate, interrompu, fermee
+}
+
 /// Ce que l'encoche affiche.
 public enum Etat: String, Codable, Equatable, Sendable {
     case enCours
+    /// Claude Code a posé une question ou demande une autorisation.
+    case attend
     case reussi
     case rate
     case interrompu
@@ -34,7 +41,7 @@ public enum Etat: String, Codable, Equatable, Sendable {
     /// 5. Certains programmes attrapent Ctrl+C puis rendent 128 + le signal, donc 130.
     ///    Ces codes donnent aussi `interrompu`.
     public func apres(_ evenement: Evenement) -> Etat {
-        guard self == .enCours else { return self }
+        guard self == .enCours || self == .attend else { return self }
         switch evenement {
         case .coupure: return .perdu
         case .fin(.code(0)): return .reussi

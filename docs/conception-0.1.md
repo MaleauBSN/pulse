@@ -67,6 +67,10 @@ Le service et la commande forment un seul programme, en Swift, sans dépendance.
 - Champ `auto` : l'encoche fermée attend 3 secondes. Message `oubli` : une commande mise en pause disparaît.
 - Onglet Pulse : tout ce qui tourne et les 20 dernières finies, en mémoire seulement.
 
+- Claude Code : `pulse claude` est appelé à chaque étape, envoie un message et se ferme. Le service surveille le programme, pour voir s'il est tué.
+- Arrêter : le service envoie SIGINT, puis SIGTERM, au groupe de premier plan du terminal. Jamais SIGKILL.
+- Relancer : après `fin`, zsh garde la connexion ouverte et attend un message. Il remplit alors la ligne, et `pulse touche` appuie sur Entrée, car zsh 5.9 ne valide pas une ligne sans touche.
+
 ## Pas dans la 0.1
 
 Historique sur le disque, alertes de Claude Code, boutons, modules.

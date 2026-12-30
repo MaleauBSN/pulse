@@ -31,6 +31,26 @@ command -v pulse >/dev/null && eval "$(pulse shell)"
 - `PULSE_IGNORE=(nom autre)` en ignore d'autres. `PULSE_ARRET=1` coupe tout dans un terminal.
 - Les 20 dernières restent en mémoire, jusqu'à l'arrêt du service.
 
+## Arrêter et relancer
+
+Dans l'onglet Pulse :
+
+- **Arrêter** fait la même chose que Ctrl+C dans le terminal de la commande. Un deuxième clic demande un arrêt plus ferme. Une commande lancée avec `sudo` ne peut pas être arrêtée ainsi.
+- **Relancer** retape la dernière commande dans son terminal, s'il est à l'invite. Le bouton disparaît dès qu'une autre commande est lancée, si le dossier a changé ou si le terminal est fermé. La commande reste dans la mémoire de ce terminal, Pulse ne la connaît pas. Pas disponible pour `pulse run`.
+
+## Claude Code
+
+L'encoche fermée montre quand Claude **attend** une réponse, et quand il a **fini** après plus de 10 secondes. L'onglet montre aussi quand il travaille. Seul le nom du dossier est envoyé.
+
+Dans `~/.claude/settings.json`, la même entrée pour chacun de ces événements : `UserPromptSubmit`, `PermissionRequest`, `Notification`, `PostToolBatch`, `ElicitationResult`, `Stop`, `StopFailure`, `Interrupt`, `SessionEnd`.
+
+```json
+{ "hooks": { "Stop": [{ "hooks": [{ "type": "command", "command": "~/.local/bin/pulse claude", "timeout": 5 }] }] } }
+```
+
+- Après une autorisation, « attend » reste affiché jusqu'à la fin de l'action autorisée : Claude Code ne prévient pas avant.
+- Claude Code 2.1.176 ne signale pas les interruptions : la ligne reste « en cours » jusqu'au message suivant. La version 2.1.358 le fait.
+
 ## Choisir le titre avec `pulse run`
 
 | Commande | Effet |

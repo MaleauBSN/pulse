@@ -355,11 +355,26 @@ def service_bloque():
 class Zsh(Terminal):
     """Un zsh neuf qui charge « pulse shell », comme le ferait mon .zshrc."""
 
-    def __init__(self, m, avant=""):
+    def __init__(self, m, avant="", zle=False):
         maison = tempfile.mkdtemp(dir=os.path.dirname(m.dossier))
-        pathlib.Path(maison, ".zshrc").write_text(f"PS1='PRET> '; unsetopt zle prompt_cr prompt_sp\n{avant}\neval \"$({PULSE} shell)\"\n")
-        super().__init__({**m.env, "ZDOTDIR": maison}, "/bin/zsh", "-i")
+        pathlib.Path(maison, ".zshrc").write_text(f"PS1='PRET> '; {'' if zle else 'unsetopt zle;'} unsetopt prompt_cr prompt_sp\n{avant}\neval \"$({PULSE} shell)\"\n")
+        self.zle = zle
+        super().__init__({**m.env, "ZDOTDIR": maison, "TERM": "xterm-256color"}, "/bin/zsh", "-i")
         self.attendre(b"PRET> ")
+
+    def jusqua(self, condition, delai=8):
+        """Comme attendre(), en lisant l'affichage : zsh attend qu'il soit lu avant de continuer."""
+        def lire_puis():
+            while select.select([self.fd], [], [], 0)[0]:
+                self.lu += os.read(self.fd, 65536)
+            return condition()
+        attendre(lire_puis, delai)
+
+    def attendre(self, texte, delai=8):
+        super().attendre(texte, delai)
+        if self.zle and texte == b"PRET> ":
+            super().attendre(b"\x1b[?2004h", delai)  # zsh est prêt à lire
+            time.sleep(.1)
 
     def taper(self, ligne):
         self.ecrire(ligne.encode() + b"\n")
@@ -477,6 +492,172 @@ def zsh_reglages():
         egal([n for n, _ in noms(m)], ["cal"])
         z.taper("exit")
         z.fin()
+
+
+# ---- Arrêter et relancer depuis l'encoche
+
+def demander(m, type, id):
+    with m.connexion() as s:
+        s.sendall(json.dumps({"v": 1, "type": "suivre", "cle": m.cle}).encode() + b"\n")
+        s.makefile("rb").readline()
+        s.sendall(json.dumps({"v": 1, "type": type, "id": id}).encode() + b"\n")
+        time.sleep(.15)
+
+
+def seule(m):
+    attendre(lambda: m.vue()["actives"])
+    time.sleep(.15)
+    a = m.vue()["actives"][0]
+    assert a["arretable"], a
+    return a["id"]
+
+
+@essai
+def arreter_zsh():
+    with monde() as m:
+        z = Zsh(m)
+        z.taper("sleep 30 | cat")
+        demander(m, "arreter", seule(m))
+        z.attendre(b"PRET> ")
+        attendre(lambda: noms(m) == [("sleep", "interrompu")])
+        z.taper("print encore-la")  # le terminal, lui, reste ouvert
+        z.attendre(b"\r\nencore-la")
+        z.taper("exit")
+        z.fin()
+
+
+@essai
+def arreter_pulse_run():
+    with monde() as m:
+        z = Zsh(m)
+        z.taper(f"{PULSE} run Essai -- sleep 30")
+        demander(m, "arreter", seule(m))
+        z.attendre(b"PRET> ")
+        attendre(lambda: noms(m) == [("Essai", "interrompu")])
+        z.taper("exit")
+        z.fin()
+        # Sans terminal, seul le programme est visé.
+        p = m.ouvrir("sleep", "30")
+        demander(m, "arreter", seule(m))
+        egal(p.wait(5), -signal.SIGINT)
+
+
+@essai
+def arreter_plus_ferme():
+    with monde() as m:
+        p = m.ouvrir(sys.executable, "-c", "import signal,time; signal.signal(2, signal.SIG_IGN); time.sleep(30)")
+        id = seule(m)
+        time.sleep(.3)
+        demander(m, "arreter", id + 1)  # une autre activité : aucun effet
+        demander(m, "arreter", id)
+        egal(p.poll(), None)
+        demander(m, "arreter", id)
+        egal(p.wait(5), -signal.SIGTERM)
+
+
+@essai
+def relancer():
+    with monde() as m:
+        z = Zsh(m, zle=True)
+        dossier = tempfile.mkdtemp(dir=os.path.dirname(m.dossier))
+        z.taper(f"cd {dossier}")
+        z.attendre(b"PRET> ")
+        z.ecrire(b"expr 40 + 2 | tee -a trace\r")
+        z.jusqua(lambda: noms(m) == [("expr", "reussi")])
+        z.attendre(b"PRET> ")
+        assert "trace" not in json.dumps(m.vue()), "la commande ne doit pas être envoyée"
+        time.sleep(.3)
+        z.ecrire(b"print pas-fini")
+        time.sleep(.3)
+        ancien = m.vue()["finies"][0]
+        assert ancien["relancable"], ancien
+        demander(m, "relancer", ancien["id"])
+        trace = pathlib.Path(dossier, "trace")
+        z.jusqua(lambda: trace.read_text() == "42\n42\n")
+        z.jusqua(lambda: len(noms(m)) == 2)
+        egal(["relancable" in a for a in m.vue()["finies"]], [True, False])
+        time.sleep(.3)
+        z.ecrire(b"-du-tout\r")  # ce qui était en train d'être écrit est revenu
+        z.attendre(b"\r\npas-fini-du-tout")
+        time.sleep(.3)
+        assert not any("relancable" in a for a in m.vue()["finies"]), "une autre commande a suivi"
+        # Commande qui change de dossier : la relancer ailleurs serait faux.
+        z.ecrire(b"expr 1 && cd /tmp\r")
+        z.jusqua(lambda: len(noms(m)) == 3)
+        time.sleep(.2)
+        assert "relancable" not in m.vue()["finies"][0]
+        # Le terminal se ferme : plus de bouton.
+        z.ecrire(b"expr 2\r")
+        z.jusqua(lambda: "relancable" in m.vue()["finies"][0])
+        z.ecrire(b"exit\r")
+        z.fin()
+        attendre(lambda: "relancable" not in m.vue()["finies"][0])
+
+
+@essai
+def relancer_service_coupe():
+    with monde() as m:
+        z = Zsh(m, zle=True)
+        z.ecrire(b"expr 1\r")
+        z.jusqua(lambda: noms(m))
+        z.attendre(b"PRET> ")
+        m.service.kill()
+        time.sleep(.5)
+        z.ecrire(b"print suite\r")
+        z.attendre(b"\r\nsuite")
+        z.ecrire(b"exit\r")
+        z.fin()
+
+
+# ---- Claude Code
+
+def etape(m, nom, session="s1", env=None, **k):
+    donnees = {"hook_event_name": nom, "session_id": session, "cwd": "/x/pulse", "prompt": "secret-1", **k}
+    r = subprocess.run([PULSE, "claude"], input=json.dumps(donnees).encode(), env=env or m.env, capture_output=True, timeout=5)
+    egal((r.returncode, r.stdout, r.stderr), (0, b"", b""))
+
+
+@essai
+def claude_code():
+    with monde() as m:
+        etape(m, "UserPromptSubmit")
+        time.sleep(.1)
+        v = m.vue()
+        egal((v["actives"][0]["titre"], v["actives"][0]["claude"], "enCours" in v), ("Claude · pulse", True, False))
+        etape(m, "Notification", notification_type="idle_prompt")
+        etape(m, "Notification", notification_type="permission_prompt")
+        attendre(lambda: m.vue().get("enCours", {}).get("etat") == "attend")
+        etape(m, "PostToolBatch", tool_response="x" * 300000)
+        attendre(lambda: "enCours" not in m.vue())
+        etape(m, "PermissionRequest", session="s2", cwd="/x/autre")
+        attendre(lambda: m.vue().get("enCours", {}).get("titre") == "Claude · autre")
+        etape(m, "Stop")
+        etape(m, "SessionEnd", session="s2")
+        attendre(lambda: not m.vue()["actives"])
+        egal(noms(m), [("Claude · pulse", "reussi")])
+        assert "secret" not in json.dumps(m.vue())
+
+
+@essai
+def claude_code_tue():
+    """Un shell joue Claude Code : quand il disparaît sans prévenir, le chrono s'arrête."""
+    with monde() as m:
+        code = f"import subprocess,time; subprocess.run([{PULSE!r},'claude'],input=b'{{\"hook_event_name\":\"UserPromptSubmit\",\"session_id\":\"s\",\"cwd\":\"/a\"}}'); time.sleep(30)"
+        p = subprocess.Popen([sys.executable, "-c", code], env=m.env)
+        attendre(lambda: m.vue()["actives"])
+        time.sleep(.2)
+        egal(len(m.vue()["actives"]), 1)
+        p.kill()
+        p.wait()
+        attendre(lambda: noms(m) == [("Claude · a", "perdu")])
+
+
+@essai
+def claude_code_sans_service():
+    with monde(service=False) as m:
+        etape(m, "Stop")
+        r = subprocess.run([PULSE, "claude"], input=b"pas du json", env=m.env, capture_output=True, timeout=5)
+        egal((r.returncode, r.stdout, r.stderr), (0, b"", b""))
 
 
 # ---- Ce que le service refuse

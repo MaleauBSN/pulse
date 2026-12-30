@@ -8,6 +8,7 @@ let aide = """
     pulse installer                 lance le service maintenant et à chaque ouverture de session
     pulse retirer                   arrête le service et ne le lance plus
     pulse shell                     donne le code à charger dans zsh pour suivre chaque commande
+    pulse claude                    appelé par Claude Code, pour montrer quand il a fini ou attend
     pulse service                   lance le service dans ce terminal
     """
 
@@ -26,7 +27,7 @@ func montrerEtat() {
         print("Le service ne répond pas comme prévu.")
         exit(1)
     }
-    let mots: [Etat: String] = [.enCours: "en cours", .reussi: "réussi", .rate: "raté", .interrompu: "interrompu", .perdu: "perdu"]
+    let mots: [Etat: String] = [.enCours: "en cours", .attend: "attend une réponse", .reussi: "réussi", .rate: "raté", .interrompu: "interrompu", .perdu: "perdu"]
     for activite in vue.actives + vue.finies {
         let s = Int(activite.secondes.rounded())
         print("\(activite.titre) : \(mots[activite.etat]!), \(s / 60):\(String(format: "%02d", s % 60))")
@@ -45,6 +46,10 @@ case "etat" where arguments.count == 2:
     montrerEtat()
 case "shell" where arguments.count == 2:
     print(Shell.code)
+case "touche" where arguments.count == 2:
+    Shell.touche()
+case "claude" where arguments.count == 2:
+    Claude.prevenir()
 case "service" where arguments.count == 2:
     do {
         try Service(port: Reglages.port, cle: Reglages.cleOuNouvelle()).servir()

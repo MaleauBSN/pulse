@@ -36,7 +36,7 @@ enum Lancer {
         // Après le lancement : le service ne peut donc jamais retarder la commande.
         let liaison = Reglages.cle().flatMap { cle in
             Liaison().map { liaison in
-                liaison.envoyer(.debut(titre: titre ?? (nom as NSString).lastPathComponent, cle: cle))
+                liaison.envoyer(.debut(titre: titre ?? (nom as NSString).lastPathComponent, pid: enfant, cle: cle))
                 return liaison
             }
         }

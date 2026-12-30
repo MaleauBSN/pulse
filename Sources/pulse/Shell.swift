@@ -4,13 +4,21 @@ import Foundation
 /// zsh ouvre lui-même la connexion : aucun programme n'est lancé en plus.
 enum Shell {
     static var code: String {
-        let cle = "'" + Reglages.fichierCle.path.replacingOccurrences(of: "'", with: "'\\''") + "'"
-        return "_pulse_cle=\(cle) _pulse_port=\(Reglages.port)\n" + script
+        func citer(_ texte: String) -> String { "'" + texte.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+        let outil = Bundle.main.executableURL?.path ?? "pulse"
+        return "_pulse_cle=\(citer(Reglages.fichierCle.path)) _pulse_outil=\(citer(outil)) _pulse_port=\(Reglages.port)\n" + script
+    }
+
+    /// `pulse touche` : appuie sur Entrée dans ce terminal, et nulle part ailleurs.
+    static func touche() -> Never {
+        var entree: CChar = 13
+        exit(ioctl(STDIN_FILENO, TIOCSTI, &entree) == 0 ? 0 : 1)
     }
 
     private static let script = #"""
         if [[ -o interactive ]] && zmodload zsh/net/tcp zsh/system zsh/datetime 2>/dev/null; then
-          typeset -g _pulse_fd=
+          typeset -g _pulse_fd= _pulse_commande= _pulse_lieu=
+          typeset -gi _pulse_tourne=0
           # Où l'on reste, ou qui ne dit rien d'utile. Pour en ajouter : PULSE_IGNORE=(mon-programme autre)
           typeset -gA _pulse_ignore=()
           () { local n; for n; do _pulse_ignore[$n]=1; done } \
@@ -61,7 +69,7 @@ enum Shell {
 
           _pulse_avant() {
             emulate -L zsh
-            _pulse_fd=
+            _pulse_fermer
             [[ -z ${PULSE_ARRET:-} ]] || return 0
             local REPLY cle titre
             _pulse_titre "$3" || return 0
@@ -75,21 +83,48 @@ enum Shell {
             ztcp -c $REPLY
             # Un service bloqué ne doit gêner qu'une fois.
             (( EPOCHREALTIME - debut > 1 )) && PULSE_ARRET=1
-            _pulse_dire "{\"v\":1,\"type\":\"debut\",\"auto\":true,\"titre\":\"$titre\",\"cle\":\"$cle\"}"
+            _pulse_dire "{\"v\":1,\"type\":\"debut\",\"auto\":true,\"relance\":true,\"pid\":$$,\"titre\":\"$titre\",\"cle\":\"$cle\"}"
+            _pulse_tourne=1 _pulse_commande=$1 _pulse_lieu=$PWD
             return 0
           }
 
           _pulse_apres() {
             local code=$?
             emulate -L zsh
-            [[ -n $_pulse_fd ]] || return 0
+            (( _pulse_tourne )) && [[ -n $_pulse_fd ]] || return 0
+            _pulse_tourne=0
             # 145, 146, 149 et 150 : la commande est en pause, par exemple avec Ctrl+Z.
-            if [[ $code == (145|146|149|150) ]]; then _pulse_dire '{"v":1,"type":"oubli"}'
-            else _pulse_dire "{\"v\":1,\"type\":\"fin\",\"code\":$code}"; fi
-            [[ -n $_pulse_fd ]] && exec {_pulse_fd}>&-
-            _pulse_fd=
+            if [[ $code == (145|146|149|150) ]]; then _pulse_fermer; return 0; fi
+            _pulse_dire "{\"v\":1,\"type\":\"fin\",\"code\":$code}"
+            # La connexion reste ouverte jusqu'à la commande suivante : l'encoche peut demander de relancer.
+            if [[ -n $_pulse_commande && $PWD == $_pulse_lieu ]] && zle -F -w $_pulse_fd _pulse_relancer 2>/dev/null; then :
+            else _pulse_fermer; fi
             return 0
           }
+
+          # Ferme la connexion, et oublie la commande.
+          _pulse_fermer() {
+            [[ -n $_pulse_fd ]] || return 0
+            zle -F $_pulse_fd 2>/dev/null
+            _pulse_dire '{"v":1,"type":"oubli"}'
+            exec {_pulse_fd}>&-
+            _pulse_fd= _pulse_commande= _pulse_tourne=0
+          }
+
+          # Appelé par zsh à l'invite, quand le service écrit ou se ferme.
+          _pulse_relancer() {
+            emulate -L zsh
+            local recu
+            if ! sysread -t 0 -i $1 recu 2>/dev/null; then _pulse_fermer; return 0; fi
+            # Seulement à une invite normale. Ce que j'étais en train d'écrire revient juste après.
+            [[ $recu == *'"relancer"'* && $CONTEXT == start && -n $_pulse_commande ]] || return 0
+            [[ -n $BUFFER ]] && zle push-line
+            BUFFER=$_pulse_commande
+            # Sans touche, zsh ne validerait pas la ligne. Si macOS refuse, elle reste affichée et j'appuie sur Entrée.
+            $_pulse_outil touche < /dev/tty 2>/dev/null
+            return 0
+          }
+          zle -N _pulse_relancer
 
           # Le service a pu s'arrêter entre-temps : ni message, ni signal.
           _pulse_dire() {
