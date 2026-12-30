@@ -1,0 +1,74 @@
+# Pulse
+
+Un chronomètre pour les commandes du terminal. L'encoche du Mac montre ce qui tourne, depuis combien de temps, puis si ça a réussi ou raté.
+
+![L'onglet Pulse](docs/onglet.png)
+
+![Les états affichés dans l'encoche](docs/etats.png)
+
+## Installer
+
+Il faut Xcode, et ma version personnelle de Boring Notch pour l'affichage.
+
+```bash
+swift build -c release
+.build/release/pulse installer
+```
+
+`pulse installer` copie le programme dans `~/.local/bin`, crée la clé et lance le service à chaque ouverture de session. Même commande pour mettre à jour. `pulse retirer` arrête le service.
+
+Pour suivre chaque commande tapée, ajouter à la fin de `~/.zshrc` :
+
+```zsh
+command -v pulse >/dev/null && eval "$(pulse shell)"
+```
+
+## Commandes tapées dans zsh
+
+- Dans l'onglet Pulse, elles apparaissent aussitôt. À côté de l'encoche fermée, seulement après 3 secondes.
+- Le titre est le nom du programme, avec le deuxième mot pour les outils connus : `npm test`, `git push`. Le reste de la ligne n'est jamais envoyé : il peut contenir un secret.
+- Ignorés : les programmes où l'on reste (`vim`, `ssh`, `claude`…), les petites commandes comme `ls` et `cd`, celles lancées avec `&` ou mises en pause.
+- `PULSE_IGNORE=(nom autre)` en ignore d'autres. `PULSE_ARRET=1` coupe tout dans un terminal.
+- Les 20 dernières restent en mémoire, jusqu'à l'arrêt du service.
+
+## Choisir le titre avec `pulse run`
+
+| Commande | Effet |
+|---|---|
+| `pulse run "Titre" -- commande` | Lance la commande et la montre |
+| `pulse run -- commande` | Pareil, avec le nom du programme comme titre |
+| `pulse etat` | Liste les commandes en cours et les dernières finies |
+
+- Un alias ou une fonction du shell ne marche pas directement : `pulse run "Titre" -- zsh -ic "mon-alias"`.
+- Avec `|` ou `&&`, même principe : `pulse run "Titre" -- sh -c "npm test && npm run build"`.
+- Une réussite reste affichée 6 secondes, un échec jusqu'à l'ouverture de l'encoche.
+- Avec plusieurs commandes, l'encoche fermée montre la plus récente, l'onglet les montre toutes.
+
+## Ce qui est garanti
+
+- Même sortie, même saisie, même code de retour, Ctrl+C et Ctrl+Z normaux.
+- Sans service ou sans encoche, la commande marche pareil.
+- Le service reçoit le titre, le début et le résultat. Jamais la commande, ses arguments ni sa sortie. Rien n'est écrit sur le disque.
+- Le service n'est joignable que depuis ce Mac, avec une clé lisible par moi seul (`~/.config/pulse/cle`).
+- Une activité est un texte d'une ligne, sans bouton ni champ : elle ne peut pas demander un mot de passe.
+
+## Comment ça marche
+
+```
+pulse run, zsh  ──début, fin──▶  pulse service  ──état──▶  encoche
+```
+
+- `Sources/PulseNoyau` : les règles d'état, le protocole et le registre. Ni réseau ni terminal.
+- `Sources/pulse` : le service, la commande et l'installation.
+- L'encoche est un autre projet : Pulse n'en contient aucun code.
+
+Les choix sont expliqués dans [la conception](docs/conception-0.1.md).
+
+## Tester
+
+```bash
+swift test
+swift build && python3 essais/essais.py
+```
+
+`swift test` vérifie les règles. `essais.py` lance de vraies commandes, seules puis avec `pulse`, et compare. Il ne touche pas au service installé.
