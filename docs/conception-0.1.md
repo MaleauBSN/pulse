@@ -66,11 +66,16 @@ Le service et la commande forment un seul programme, en Swift, sans dépendance.
 - Commandes tapées dans zsh, suivies sans `pulse run` : `Sources/pulse/Shell.swift`. zsh ouvre lui-même la connexion, sans lancer de programme.
 - Champ `auto` : l'encoche fermée attend 3 secondes. Message `oubli` : une commande mise en pause disparaît.
 - Onglet Pulse : tout ce qui tourne et les 20 dernières finies, en mémoire seulement.
-
 - Claude Code : `pulse claude` est appelé à chaque étape, envoie un message et se ferme. Le service surveille le programme, pour voir s'il est tué.
 - Arrêter : le service envoie SIGINT, puis SIGTERM, au groupe de premier plan du terminal. Jamais SIGKILL.
 - Relancer : après `fin`, zsh garde la connexion ouverte et attend un message. Il remplit alors la ligne, et `pulse touche` appuie sur Entrée, car zsh 5.9 ne valide pas une ligne sans touche.
+- « Attend » et « fini » de Claude restent affichés jusqu'à l'ouverture de l'encoche : on les rate moins, sans son.
+- Le nom de la conversation est lu à la fin de son fichier (`custom-title`), dont le format n'est pas promis. Sans nom, on garde celui du dossier.
+- Un clic ouvre la conversation. Au survol, l'encoche attend 1 seconde au lieu de 0,3, pour laisser le temps de cliquer.
+- Boring Notch est signé avec un certificat local. Sans lui, macOS voit une nouvelle app à chaque version et oublie ses autorisations.
 
-## Pas dans la 0.1
+Messages ajoutés : `claude`, `arreter`, `relancer` et `oubli`.
 
-Historique sur le disque, alertes de Claude Code, boutons, modules.
+## Pas fait
+
+Historique sur le disque, sons, modules, autres shells que zsh.

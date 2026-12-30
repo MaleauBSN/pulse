@@ -1,6 +1,6 @@
 # Pulse
 
-Un chronomètre pour les commandes du terminal. L'encoche du Mac montre ce qui tourne, depuis combien de temps, puis si ça a réussi ou raté.
+Un chronomètre pour les commandes du terminal. L'encoche du Mac montre ce qui tourne, depuis combien de temps, puis si ça a réussi ou raté. Elle prévient aussi quand Claude Code a fini ou attend une réponse.
 
 ![L'onglet Pulse](docs/onglet.png)
 
@@ -17,11 +17,20 @@ swift build -c release
 
 `pulse installer` copie le programme dans `~/.local/bin`, crée la clé et lance le service à chaque ouverture de session. Même commande pour mettre à jour. `pulse retirer` arrête le service.
 
+L'encoche s'installe à part, depuis le dossier de Boring Notch : `./installer-perso.sh` construit l'app, la signe, copie l'ancienne dans `~/Sauvegardes` et la remplace. Il faut le certificat « Boring Notch perso » dans le trousseau : c'est lui qui évite de redonner l'accès au calendrier à chaque version.
+
 Pour suivre chaque commande tapée, ajouter à la fin de `~/.zshrc` :
 
 ```zsh
 command -v pulse >/dev/null && eval "$(pulse shell)"
 ```
+
+## Dans l'encoche
+
+- **Fermée**, elle montre une seule activité, dans cet ordre : un résultat tout juste arrivé, une question de Claude, la commande la plus récente, puis une réponse de Claude pas encore vue.
+- **Survol** : quand une activité est affichée, l'encoche s'ouvre après 1 seconde, sur l'onglet Pulse. Sinon, le délai est celui des réglages de Boring Notch.
+- **Clic** : sur Claude, il ouvre la conversation. Sur une commande, il ouvre l'onglet.
+- Les clics font vibrer le trackpad, si « Enable haptic feedback » est activé dans Boring Notch.
 
 ## Commandes tapées dans zsh
 
@@ -64,15 +73,15 @@ Dans `~/.claude/settings.json`, la même entrée pour chacun de ces événements
 - Un alias ou une fonction du shell ne marche pas directement : `pulse run "Titre" -- zsh -ic "mon-alias"`.
 - Avec `|` ou `&&`, même principe : `pulse run "Titre" -- sh -c "npm test && npm run build"`.
 - Une réussite reste affichée 6 secondes, un échec jusqu'à l'ouverture de l'encoche.
-- Avec plusieurs commandes, l'encoche fermée montre la plus récente, l'onglet les montre toutes.
 
 ## Ce qui est garanti
 
 - Même sortie, même saisie, même code de retour, Ctrl+C et Ctrl+Z normaux.
 - Sans service ou sans encoche, la commande marche pareil.
-- Le service reçoit le titre, le début et le résultat. Jamais la commande, ses arguments ni sa sortie. Rien n'est écrit sur le disque.
+- Le service reçoit le titre, le début, le résultat et le numéro du programme, pour pouvoir l'arrêter. Jamais la commande, ses arguments ni sa sortie. Rien n'est écrit sur le disque.
 - Le service n'est joignable que depuis ce Mac, avec une clé lisible par moi seul (`~/.config/pulse/cle`).
-- Une activité est un texte d'une ligne, sans bouton ni champ : elle ne peut pas demander un mot de passe.
+- Une activité ne choisit que son titre, une ligne de 40 caractères. Les boutons et les mots affichés sont fixes, et il n'y a aucun champ de saisie : elle ne peut pas demander un mot de passe.
+- Avec la clé, on peut arrêter une commande suivie ou relancer la dernière d'un terminal, mais pas en choisir une autre.
 
 ## Comment ça marche
 
@@ -85,6 +94,16 @@ pulse run, zsh  ──début, fin──▶  pulse service  ──état──▶ 
 - L'encoche est un autre projet : Pulse n'en contient aucun code.
 
 Les choix sont expliqués dans [la conception](docs/conception-0.1.md).
+
+## En cas de problème
+
+| Ce que je vois | Quoi faire |
+|---|---|
+| « Le service Pulse ne répond pas » | `pulse installer`, puis lire `~/Library/Logs/pulse.log` |
+| Une commande n'apparaît pas | Ouvrir un nouveau terminal, et vérifier qu'elle n'est pas ignorée |
+| Pas de bouton Arrêter ou Relancer | Le terminal date d'avant la mise à jour : en ouvrir un nouveau |
+| Claude n'apparaît pas | Vérifier les lignes `pulse claude` de `~/.claude/settings.json` |
+| « raté » sans vrai problème | La commande a rendu un code d'erreur, comme `grep` quand il ne trouve rien |
 
 ## Tester
 
