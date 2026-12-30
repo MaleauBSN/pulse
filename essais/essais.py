@@ -6,6 +6,9 @@ import contextlib, json, os, pathlib, pty, re, select, signal, socket, subproces
 from concurrent.futures import ThreadPoolExecutor
 
 PULSE = str(pathlib.Path(__file__).resolve().parent.parent / ".build/debug/pulse")
+# Lancé avec « & », un shell fait ignorer Ctrl+C aux programmes : ici, il doit marcher.
+signal.signal(signal.SIGINT, signal.default_int_handler)
+
 ESSAIS = []
 VIDE = {"v": 1, "actives": [], "finies": []}
 
@@ -636,6 +639,20 @@ def claude_code():
         attendre(lambda: not m.vue()["actives"])
         egal(noms(m), [("Claude · pulse", "reussi")])
         assert "secret" not in json.dumps(m.vue())
+
+
+@essai
+def claude_code_nom():
+    with monde() as m:
+        f = pathlib.Path(m.dossier, "conversation.jsonl")
+        titre = lambda t: json.dumps({"type": "custom-title", "customTitle": t, "sessionId": "s1"}, separators=(",", ":")) + "\n"
+        autre = json.dumps({"type": "user", "message": titre("piège")}, separators=(",", ":")) + "\n"
+        f.write_text("x" * 3_000_000 + "\n" + titre("Ancien") + titre("Réparer l'été") + autre * 50)
+        etape(m, "UserPromptSubmit", transcript_path=str(f))
+        attendre(lambda: m.vue()["actives"])
+        egal(m.vue()["actives"][0]["titre"], "Réparer l'été")
+        etape(m, "Stop", transcript_path="/absent")
+        attendre(lambda: noms(m) == [("Claude · pulse", "reussi")])
 
 
 @essai

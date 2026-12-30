@@ -40,7 +40,7 @@ Dans l'onglet Pulse :
 
 ## Claude Code
 
-L'encoche fermée montre quand Claude **attend** une réponse, et quand il a **fini** après plus de 10 secondes. L'onglet montre aussi quand il travaille. Seul le nom du dossier est envoyé.
+L'encoche fermée montre quand Claude **attend** une réponse, et quand il a **fini** après plus de 10 secondes. Les deux restent affichés jusqu'à l'ouverture de l'encoche ou la suite de la conversation. L'onglet montre aussi quand il travaille. Seul le nom de la conversation est envoyé, ou celui du dossier si elle n'en a pas encore.
 
 Dans `~/.claude/settings.json`, la même entrée pour chacun de ces événements : `UserPromptSubmit`, `PermissionRequest`, `Notification`, `PostToolBatch`, `ElicitationResult`, `Stop`, `StopFailure`, `Interrupt`, `SessionEnd`.
 

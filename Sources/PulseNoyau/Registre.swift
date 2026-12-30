@@ -16,7 +16,7 @@ public struct Registre: Sendable {
 
     private struct Activite {
         let id: Int
-        let titre: String
+        var titre: String
         let source: Source
         let debut: Instant
         var etat = Etat.enCours
@@ -87,6 +87,8 @@ public struct Registre: Sendable {
     public mutating func claude(_ moment: Moment, session: String, titre: String, agent: String = "", a instant: Instant) -> Bool {
         let source = Source.claude(session: session)
         var id = active(session: session)
+        // Claude donne un nom à la conversation après le premier message.
+        if let place = actives.firstIndex(where: { $0.id == id }) { actives[place].titre = Titre.propre(titre) }
         switch moment {
         case .debut, .attend, .reprend:
             let nouveau = id == nil

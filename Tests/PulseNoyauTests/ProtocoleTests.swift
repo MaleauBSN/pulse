@@ -145,6 +145,14 @@ struct RegistreTests {
         #expect(r.vue(a: t).actives.isEmpty)
     }
 
+    @Test("Le nom de la conversation arrive après le début")
+    func nomClaude() {
+        var r = Registre()
+        _ = r.claude(.debut, session: "s", titre: "Claude · pulse", a: t)
+        _ = r.claude(.fini, session: "s", titre: "Encoche", a: t + .seconds(20))
+        #expect(r.vue(a: t + .seconds(20)).finie?.titre == "Encoche")
+    }
+
     @Test("Une question passe avant un chrono plus récent")
     func questionAvant() {
         var r = Registre()

@@ -11,6 +11,8 @@ enum Claude {
         let cwd: String?
         let agent_id: String?
         let notification_type: String?
+        let session_title: String?
+        let transcript_path: String?
     }
 
     static func prevenir() -> Never {
@@ -18,10 +20,27 @@ enum Claude {
         if let etape = try? JSONDecoder().decode(Etape.self, from: entree), let moment = moment(etape),
            let cle = Reglages.cle(), let liaison = Liaison() {
             let dossier = ((etape.cwd ?? "") as NSString).lastPathComponent
-            liaison.envoyer(.claude(moment, session: etape.session_id, titre: dossier.isEmpty ? "Claude" : "Claude · \(dossier)",
+            liaison.envoyer(.claude(moment, session: etape.session_id, titre: etape.session_title ?? etape.transcript_path.flatMap(nom) ?? (dossier.isEmpty ? "Claude" : "Claude · \(dossier)"),
                                     agent: etape.agent_id, pid: programme(), cle: cle))
         }
         exit(0)
+    }
+
+    /// Le nom de la conversation. Claude Code le répète souvent dans son fichier : la fin suffit.
+    /// Ce fichier n'a pas de format promis : sans nom trouvé, on garde celui du dossier.
+    private static func nom(_ chemin: String) -> String? {
+        struct Ligne: Decodable { let type: String; let customTitle: String?; let aiTitle: String? }
+        guard let fichier = FileHandle(forReadingAtPath: chemin), let taille = try? fichier.seekToEnd() else { return nil }
+        try? fichier.seek(toOffset: taille > 2_000_000 ? taille - 2_000_000 : 0)
+        guard let texte = try? fichier.readToEnd() else { return nil }
+        for (cle, valeur) in [("custom-title", \Ligne.customTitle), ("ai-title", \Ligne.aiTitle)] {
+            guard let place = texte.range(of: Data("\"type\":\"\(cle)\"".utf8), options: .backwards) else { continue }
+            let debut = texte[..<place.lowerBound].lastIndex(of: 0x0A).map { $0 + 1 } ?? texte.startIndex
+            let fin = texte[place.upperBound...].firstIndex(of: 0x0A) ?? texte.endIndex
+            if let ligne = try? JSONDecoder().decode(Ligne.self, from: texte[debut..<fin]), ligne.type == cle,
+               let nom = ligne[keyPath: valeur], !nom.isEmpty { return nom }
+        }
+        return nil
     }
 
     private static func moment(_ etape: Etape) -> Moment? {
