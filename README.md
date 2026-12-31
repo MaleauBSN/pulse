@@ -6,9 +6,18 @@ Un chronomètre pour les commandes du terminal. L'encoche du Mac montre ce qui t
 
 ![Les états affichés dans l'encoche](docs/etats.png)
 
+*Pulse shows in the Mac's notch which terminal command is running, for how long, then whether it succeeded or failed. It never sends the command's arguments or output, listens only on 127.0.0.1 with a key, and writes nothing about your commands to disk. The rest of this page is in French.*
+
+## Ce que contient ce dépôt
+
+- **Ici** : le service, la commande `pulse` et le suivi de zsh. Ils marchent seuls : `pulse etat` donne la liste dans le terminal.
+- **Pas ici** : l'affichage dans l'encoche des images ci-dessus. Il est dans ma version modifiée de [Boring Notch](https://github.com/TheBoredTeam/boring.notch), qui n'est pas publiée. Le [protocole](docs/conception-0.1.md#protocole) est décrit pour qui voudrait brancher un autre affichage.
+- **Comment il a été fait** : le code est écrit avec un assistant IA, Claude Code. Le besoin, les choix, les essais et les corrections sont de moi.
+- C'est un outil personnel et récent, essayé seulement sur mon Mac (macOS 27), sans promesse de suivi.
+
 ## Installer
 
-Il faut Xcode, et ma version personnelle de Boring Notch pour l'affichage.
+Il faut macOS 14 ou plus récent, et Xcode.
 
 ```bash
 swift build -c release
@@ -16,8 +25,6 @@ swift build -c release
 ```
 
 `pulse installer` copie le programme dans `~/.local/bin`, crée la clé et lance le service à chaque ouverture de session. Même commande pour mettre à jour. `pulse retirer` arrête le service.
-
-L'encoche s'installe à part, depuis le dossier de Boring Notch : `./installer-perso.sh` construit l'app, la signe, copie l'ancienne dans `~/Sauvegardes` et la remplace. Il faut le certificat « Boring Notch perso » dans le trousseau : c'est lui qui évite de redonner l'accès au calendrier à chaque version.
 
 Pour suivre chaque commande tapée, ajouter à la fin de `~/.zshrc` :
 
@@ -79,9 +86,13 @@ Dans `~/.claude/settings.json`, la même entrée pour chacun de ces événements
 - Même sortie, même saisie, même code de retour, Ctrl+C et Ctrl+Z normaux.
 - Sans service ou sans encoche, la commande marche pareil.
 - Le service reçoit le titre, le début, le résultat et le numéro du programme, pour pouvoir l'arrêter. Jamais la commande, ses arguments ni sa sortie. Rien n'est écrit sur le disque.
-- Le service n'est joignable que depuis ce Mac, avec une clé lisible par moi seul (`~/.config/pulse/cle`).
+- Le service n'est joignable que depuis ce Mac, avec une clé lisible par l'utilisateur seul (`~/.config/pulse/cle`).
 - Une activité ne choisit que son titre, une ligne de 40 caractères. Les boutons et les mots affichés sont fixes, et il n'y a aucun champ de saisie : elle ne peut pas demander un mot de passe.
 - Avec la clé, on peut arrêter une commande suivie ou relancer la dernière d'un terminal, mais pas en choisir une autre.
+
+## Ma version de l'encoche, pour mémoire
+
+L'encoche s'installe à part, depuis le dossier de Boring Notch : `./installer-perso.sh` construit l'app, la signe, copie l'ancienne dans `~/Sauvegardes` et la remplace. Il faut le certificat « Boring Notch perso » dans le trousseau : c'est lui qui évite de redonner l'accès au calendrier à chaque version.
 
 ## Comment ça marche
 
@@ -113,3 +124,7 @@ swift build && python3 essais/essais.py
 ```
 
 `swift test` vérifie les règles. `essais.py` lance de vraies commandes, seules puis avec `pulse`, et compare. Il ne touche pas au service installé.
+
+## Licence
+
+[MIT](LICENSE).
